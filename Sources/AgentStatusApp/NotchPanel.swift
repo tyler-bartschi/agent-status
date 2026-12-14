@@ -1,5 +1,6 @@
 import AppKit
 import AgentStatusCore
+import AgentStatusIntegration
 import Combine
 import CoreGraphics
 import QuartzCore
@@ -303,6 +304,7 @@ private struct NotchRootView: View {
                     ForEach(store.sessions) { session in
                         SessionRow(
                             session: session,
+                            onOpen: { model.isExpanded = false },
                             onForget: {
                                 store.forgetSession(id: session.id)
                             }
@@ -364,20 +366,35 @@ private struct BottomRoundedRectangle: Shape {
 
 private struct SessionRow: View {
     let session: AgentSession
+    let onOpen: () -> Void
     let onForget: () -> Void
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(session.host.displayName)
-                .fontWeight(.semibold)
-            if let name = session.name?.trimmingCharacters(in: .whitespacesAndNewlines),
-               !name.isEmpty
-            {
-                Text(name)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+            if session.host == .codexDesktop {
+                Button {
+                    CodexSessionOpener().openSession(session) { success in
+                        if success {
+                            onOpen()
+                        } else {
+                            let alert = NSAlert()
+                            alert.messageText = "Unable to open ChatGPT"
+                            alert.informativeText = "Check that ChatGPT.app is installed, then try again."
+                            alert.runModal()
+                        }
+                    }
+                } label: {
+                    sessionLabel
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(session.codexConversationURL == nil ? "Open ChatGPT" : "Open conversation in ChatGPT")
+                .accessibilityLabel("Open \(session.name ?? "Codex conversation") in ChatGPT")
+            } else {
+                sessionLabel
+                Spacer(minLength: 12)
             }
-            Spacer(minLength: 12)
             Button(action: onForget) {
                 Image(systemName: "xmark.circle.fill")
                     .foregroundStyle(.secondary)
@@ -395,6 +412,22 @@ private struct SessionRow: View {
         .font(.system(size: 12))
         .foregroundStyle(.white)
         .frame(height: 37)
+    }
+
+    private var sessionLabel: some View {
+        HStack(spacing: 8) {
+            Text(session.host.displayName)
+                .fontWeight(.semibold)
+                .fixedSize()
+            if let name = session.name?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !name.isEmpty
+            {
+                Text(name)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .help(name)
+            }
+        }
     }
 }
 

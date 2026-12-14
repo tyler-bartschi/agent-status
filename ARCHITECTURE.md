@@ -73,6 +73,12 @@ Context compaction hooks are deliberately status-neutral. Claude can run
 PreCompact, PostCompact, and a compact-sourced SessionStart while preparing a
 recap; none of those maintenance events may revive a Finished session.
 
+Codex desktop helper hooks with an explicit null transcript path are discarded
+before normalization, including their Stop and SessionEnd callbacks. This
+prevents Composer predictions and other ephemeral UI helpers from producing
+rows, counts, completion flashes, or sounds. A missing transcript field is not
+equivalent to null. CLI ephemeral sessions retain the existing lifecycle.
+
 ## Provider integration
 
 Codex and Claude Code both support command lifecycle hooks whose input is a JSON
@@ -84,6 +90,20 @@ configuration. Claude Code uses `~/.claude/settings.json`. The hook determines
 CLI versus desktop from its process ancestry. Claude desktop support uses the
 same adapter when the desktop product invokes compatible local agent hooks;
 the app does not infer conversation state from process existence alone.
+
+Codex desktop detection recognizes ChatGPT.app and the older Codex.app, with
+the transcript's originator as a fallback. The adapter reads only the transcript
+header for the conversation identity. Display names come from the read-only
+Codex state database's `threads.name` field, falling back to recent entries in
+`session_index.jsonl`. `threads.title` is not a display-name fallback because
+it may contain the original prompt. Missing names remain blank; later events
+refresh the name if it becomes available or changes.
+
+The provider conversation ID is preserved separately from hook aliases through
+session coalescing. Expanded Codex desktop rows open a validated
+`codex://threads/<uuid>` link using the `com.openai.codex` application bundle
+identifier, which ChatGPT.app retains. Missing identities or rejected URL opens
+fall back to activating the app. The forget button remains a separate action.
 
 Hook installers replace only Agent Status-owned entries and preserve unrelated
 user configuration. Provider callbacks use ordered delivery so older events

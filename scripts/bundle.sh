@@ -17,13 +17,14 @@ if [ -z "${SDKROOT:-}" ] &&
 fi
 
 swift build -c release
+BUILD_DIR=$(swift build -c release --show-bin-path)
 
 rm -rf "$APP"
 mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Resources"
-cp ".build/release/AgentStatusApp" "$CONTENTS/MacOS/AgentStatusApp"
+cp "$BUILD_DIR/AgentStatusApp" "$CONTENTS/MacOS/AgentStatusApp"
 cp "Resources/Info.plist" "$CONTENTS/Info.plist"
-if [ -d ".build/release/AgentStatus_AgentStatusApp.bundle" ]; then
-    cp -R ".build/release/AgentStatus_AgentStatusApp.bundle" "$CONTENTS/Resources/"
+if [ -d "$BUILD_DIR/AgentStatus_AgentStatusApp.bundle" ]; then
+    cp -R "$BUILD_DIR/AgentStatus_AgentStatusApp.bundle" "$CONTENTS/Resources/"
 fi
 codesign --force --sign - "$APP"
 

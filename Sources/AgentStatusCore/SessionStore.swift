@@ -95,7 +95,8 @@ public final class SessionStore: ObservableObject {
             host: event.host,
             name: event.name ?? previousSession?.name,
             status: status,
-            revision: revision
+            revision: revision,
+            conversationID: event.conversationID ?? previousSession?.conversationID
         )
         upsert(session)
         publishAggregate()
@@ -240,6 +241,13 @@ public final class SessionStore: ObservableObject {
 
     private func mergeSession(from duplicateID: String, into canonicalID: String) {
         guard duplicateID != canonicalID else { return }
+
+        if let duplicate = session(id: duplicateID),
+           let index = sessions.firstIndex(where: { $0.sessionID == canonicalID })
+        {
+            sessions[index].conversationID = sessions[index].conversationID ?? duplicate.conversationID
+            sessions[index].name = sessions[index].name ?? duplicate.name
+        }
 
         expiryTasks[duplicateID]?.cancel()
         expiryTasks[duplicateID] = nil

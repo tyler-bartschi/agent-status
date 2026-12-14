@@ -36,6 +36,8 @@ public struct SessionEvent: Codable, Equatable, Hashable, Sendable {
     public let workingDirectory: String?
     public let processID: Int32?
     public let sourceEvent: String?
+    /// Provider conversation identity, independent of coalesced hook aliases.
+    public let conversationID: String?
 
     public init(
         sessionID: String,
@@ -46,7 +48,8 @@ public struct SessionEvent: Codable, Equatable, Hashable, Sendable {
         transcriptPath: String? = nil,
         workingDirectory: String? = nil,
         processID: Int32? = nil,
-        sourceEvent: String? = nil
+        sourceEvent: String? = nil,
+        conversationID: String? = nil
     ) {
         self.sessionID = sessionID
         self.host = host
@@ -57,6 +60,7 @@ public struct SessionEvent: Codable, Equatable, Hashable, Sendable {
         self.workingDirectory = workingDirectory
         self.processID = processID
         self.sourceEvent = sourceEvent
+        self.conversationID = conversationID
     }
 }
 
@@ -67,6 +71,14 @@ public struct AgentSession: Identifiable, Codable, Equatable, Hashable, Sendable
     public var host: HostApplication
     public var name: String?
     public var status: SessionStatus
+    public var conversationID: String?
+
+    public var codexConversationURL: URL? {
+        guard host == .codexDesktop,
+              let id = UUID(uuidString: conversationID ?? sessionID)
+        else { return nil }
+        return URL(string: "codex://threads/\(id.uuidString.lowercased())")
+    }
 
     /// Monotonically increases for this session ID. Expiry jobs use it to
     /// recognize that a newer event superseded their work.
@@ -77,13 +89,15 @@ public struct AgentSession: Identifiable, Codable, Equatable, Hashable, Sendable
         host: HostApplication,
         name: String? = nil,
         status: SessionStatus,
-        revision: UInt64 = 0
+        revision: UInt64 = 0,
+        conversationID: String? = nil
     ) {
         self.sessionID = sessionID
         self.host = host
         self.name = name
         self.status = status
         self.revision = revision
+        self.conversationID = conversationID
     }
 }
 

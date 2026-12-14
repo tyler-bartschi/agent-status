@@ -7,6 +7,33 @@ import Testing
 @MainActor
 @Suite("Session store")
 struct SessionStoreTests {
+    @Test func conversationIdentitySurvivesLaterEventsAndAliasCoalescing() {
+        let store = SessionStore()
+        let id = "01a26770-ea15-7931-9b21-360f75ec27ab"
+        store.process(SessionEvent(sessionID: "alias", host: .codexDesktop, name: "Actual title",
+            activity: .working, transcriptPath: "/tmp/chat.jsonl", conversationID: id))
+        store.process(SessionEvent(sessionID: "other-alias", host: .codexDesktop,
+            activity: .waiting, transcriptPath: "/tmp/chat.jsonl"))
+        #expect(store.sessions.count == 1)
+        #expect(store.sessions[0].name == "Actual title")
+        #expect(store.sessions[0].codexConversationURL?.absoluteString == "codex://threads/\(id)")
+    }
+
+    @Test func mergingAlreadyVisibleAliasesRetainsTheResolvedConversation() {
+        let store = SessionStore()
+        let id = "01a26770-ea15-7931-9b21-360f75ec27ab"
+        store.process(SessionEvent(sessionID: "canonical", host: .codexDesktop,
+            activity: .working, transcriptPath: "/tmp/chat.jsonl"))
+        store.process(SessionEvent(sessionID: "alias", host: .codexDesktop, name: "Known name",
+            activity: .working, turnID: "turn", conversationID: id))
+        #expect(store.sessions.count == 2)
+        store.process(SessionEvent(sessionID: "canonical", host: .codexDesktop,
+            activity: .working, turnID: "turn", transcriptPath: "/tmp/chat.jsonl"))
+        #expect(store.sessions.count == 1)
+        #expect(store.sessions[0].name == "Known name")
+        #expect(store.sessions[0].conversationID == id)
+    }
+
     @Test func emptyStoreHasNoSessionsOrDisplayState() {
         let store = SessionStore()
 

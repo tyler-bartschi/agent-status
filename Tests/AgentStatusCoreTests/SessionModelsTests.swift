@@ -35,7 +35,8 @@ struct SessionModelsTests {
                 transcriptPath: "/tmp/transcript.jsonl",
                 workingDirectory: "/tmp/project",
                 processID: 42,
-                sourceEvent: "UserPromptSubmit"
+                sourceEvent: "UserPromptSubmit",
+                conversationID: "01a26770-ea15-7931-9b21-360f75ec27ab"
             )
         )
 
@@ -48,7 +49,8 @@ struct SessionModelsTests {
             host: .claudeDesktop,
             name: "Review implementation",
             status: .waiting,
-            revision: UInt64.max
+            revision: UInt64.max,
+            conversationID: "01a26770-ea15-7931-9b21-360f75ec27ab"
         )
 
         #expect(try roundTrip(session) == session)

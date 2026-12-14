@@ -14,6 +14,11 @@ clear a stale entry. A live forgotten session can reappear when it sends its
 next event. When macOS Reduce Motion is enabled, indicators and panel changes
 use static equivalents.
 
+Codex conversations in ChatGPT.app appear as **Codex**, with their saved chat
+title when available. Click their name area to open the conversation in
+ChatGPT; if the conversation identity is unavailable, the click opens the app.
+Unknown titles are left blank. Actual terminal sessions remain **Codex CLI**.
+
 ## Requirements
 
 - macOS 13 or newer
@@ -105,6 +110,13 @@ flash Finished and then remove the conversation after three seconds;
 `SessionEnd` only clears any remaining state. Transcript and turn identities
 coalesce repeated provider identifiers so one conversation contributes at most
 one tracked status.
+
+Codex desktop's ephemeral helpers, including Composer predictions and title
+generation, do not contribute statuses or sounds. These hooks explicitly carry
+`transcript_path: null`; actual conversations have a transcript path. Hooks
+that omit the field remain supported, and intentional CLI `--ephemeral` work
+is still tracked. This distinction was verified with Codex 0.177.1 using both
+legacy and paginated conversation history.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the design and operational details.
 
