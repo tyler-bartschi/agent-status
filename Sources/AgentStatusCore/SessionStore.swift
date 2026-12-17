@@ -25,6 +25,7 @@ public final class SessionStore: ObservableObject {
     private var transcriptSessions: [TranscriptIdentity: String] = [:]
     private var lastActivityDates: [String: Date] = [:]
     private var processIDs: [String: Int32] = [:]
+    private var pendingUserInput: Set<String> = []
 
     public init(
         finishedDuration: Duration = .seconds(3),
@@ -81,6 +82,15 @@ public final class SessionStore: ObservableObject {
         let previousStatus = previousSession?.status
         let revision = nextRevision(for: sessionID)
 
+        if event.host == .codexDesktop || event.host == .codexCLI {
+            if event.activity == .idle || event.activity == .ended
+                || normalizedSourceEvent(event) == "userpromptsubmit" {
+                pendingUserInput.remove(sessionID)
+            } else if event.pendingUserInput == true {
+                pendingUserInput.insert(sessionID)
+            }
+        }
+
         guard event.activity != .idle else {
             let changed = removeSession(id: sessionID)
             lastActivityDates[sessionID] = nil
@@ -89,7 +99,10 @@ public final class SessionStore: ObservableObject {
             return mergedDuplicates || changed
         }
 
-        let status = status(for: event.activity)
+        // Async questions remain actionable even while the agent continues or
+        // stops its turn. The next user submission resumes normal status rules.
+        let status: SessionStatus = pendingUserInput.contains(sessionID)
+            ? .waiting : status(for: event.activity)
         let session = AgentSession(
             sessionID: sessionID,
             host: event.host,
@@ -132,6 +145,7 @@ public final class SessionStore: ObservableObject {
     /// A later provider event can therefore make the session appear again.
     @discardableResult
     public func forgetSession(id: String) -> Bool {
+        pendingUserInput.remove(id)
         expiryTasks[id]?.cancel()
         expiryTasks[id] = nil
         lastEvents[id] = nil
@@ -241,6 +255,9 @@ public final class SessionStore: ObservableObject {
 
     private func mergeSession(from duplicateID: String, into canonicalID: String) {
         guard duplicateID != canonicalID else { return }
+        if pendingUserInput.remove(duplicateID) != nil {
+            pendingUserInput.insert(canonicalID)
+        }
 
         if let duplicate = session(id: duplicateID),
            let index = sessions.firstIndex(where: { $0.sessionID == canonicalID })

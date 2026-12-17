@@ -38,6 +38,8 @@ public struct SessionEvent: Codable, Equatable, Hashable, Sendable {
     public let sourceEvent: String?
     /// Provider conversation identity, independent of coalesced hook aliases.
     public let conversationID: String?
+    /// An async question was displayed; tool completion is not its answer.
+    public let pendingUserInput: Bool?
 
     public init(
         sessionID: String,
@@ -49,7 +51,8 @@ public struct SessionEvent: Codable, Equatable, Hashable, Sendable {
         workingDirectory: String? = nil,
         processID: Int32? = nil,
         sourceEvent: String? = nil,
-        conversationID: String? = nil
+        conversationID: String? = nil,
+        pendingUserInput: Bool? = nil
     ) {
         self.sessionID = sessionID
         self.host = host
@@ -61,6 +64,7 @@ public struct SessionEvent: Codable, Equatable, Hashable, Sendable {
         self.processID = processID
         self.sourceEvent = sourceEvent
         self.conversationID = conversationID
+        self.pendingUserInput = pendingUserInput
     }
 }
 

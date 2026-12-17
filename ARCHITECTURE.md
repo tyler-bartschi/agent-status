@@ -66,6 +66,15 @@ Codex `Stop` and `Interrupt` events flash Finished and then expire the
 conversation. `SessionEnd` is cleanup-only so a delayed close or idle timeout
 cannot recreate an already-finished conversation. Question marks in final
 response text are not treated as approval requests.
+Codex structured questions use the existing tool hooks: `PreToolUse` for
+`request_user_input` is Waiting and its `PostToolUse` resumes Working. For
+`request_user_input_async`, a successful `PostToolUse` with `accepted: true`
+sets the normalized optional `pendingUserInput` flag. The store retains Waiting
+through tool activity and Stop until UserPromptSubmit, Interrupt, SessionEnd,
+or manual removal. Pending state follows coalesced session aliases. Only the
+tool name and acceptance result are inspected; question text is not persisted.
+There is no documented permission-resolution hook, so permission requests keep
+their existing resume behavior on the next lifecycle event.
 Claude Code `Stop` and `idle_prompt` events are terminal turn events and map to
 Finished; the CLI process does not need to exit. Explicit permission and
 input-required notifications map to Waiting.

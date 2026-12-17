@@ -105,7 +105,15 @@ input-required events remain Waiting. Automatic and manual context compaction
 (`PreCompact`, `PostCompact`, and `SessionStart` with source `compact`) are
 maintenance events and do not change the displayed status.
 
-For Codex, an explicit permission request is Waiting. `Stop` and `Interrupt`
+For Codex, explicit permission requests and structured `request_user_input`
+questions are Waiting. Blocking questions return to Working on `PostToolUse`
+after an answer. Async questions (`request_user_input_async`) stay Waiting
+through subsequent tools and `Stop` until the next `UserPromptSubmit`;
+interrupting, ending, or forgetting the session also clears the pending question.
+These use the existing tool hooks, with no additional hook registration.
+There is no documented permission-decision callback; permission requests resume
+on the next lifecycle event, which may arrive after the command finishes.
+For turns without a pending async question, `Stop` and `Interrupt`
 flash Finished and then remove the conversation after three seconds;
 `SessionEnd` only clears any remaining state. Transcript and turn identities
 coalesce repeated provider identifiers so one conversation contributes at most

@@ -204,8 +204,37 @@ def codex_conversation_name(conversation_id):
     return None
 
 
+def codex_question_tool(payload):
+    name = first_string(payload, ("tool_name", "toolName")) or ""
+    # Built-ins may be exposed in the functions or message_user namespace.
+    for prefix in ("functions.", "message_user.", "message_user__"):
+        if name.startswith(prefix):
+            name = name[len(prefix):]
+            break
+    return name if name in ("request_user_input", "request_user_input_async") else None
+
+
+def accepted_async_question(payload):
+    response = payload.get("tool_response")
+    if isinstance(response, str):
+        try:
+            response = json.loads(response)
+        except ValueError:
+            return False
+    return isinstance(response, dict) and response.get("accepted") is True
+
+
 def activity_for(event, payload, provider=None):
     normalized = event.lower().replace("_", "").replace("-", "")
+    if provider == "codex":
+        question_tool = codex_question_tool(payload)
+        if normalized == "pretooluse" and question_tool == "request_user_input":
+            return "waiting"
+        # Async calls return when the question is displayed, before an answer.
+        if (normalized == "posttooluse"
+                and question_tool == "request_user_input_async"
+                and accepted_async_question(payload)):
+            return "waiting"
     if normalized in ("stop", "stopfailure"):
         return "finished"
     if normalized == "interrupt":
@@ -317,6 +346,9 @@ def main():
             "activity": activity,
             "sourceEvent": event_name,
         }
+        if (provider == "codex" and activity == "waiting"
+                and codex_question_tool(payload) == "request_user_input_async"):
+            normalized["pendingUserInput"] = True
         name = first_string(
             payload,
             ("session_name", "sessionName", "thread_name", "threadName", "title"),

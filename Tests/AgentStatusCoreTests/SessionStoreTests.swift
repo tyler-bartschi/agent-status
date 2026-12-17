@@ -7,6 +7,64 @@ import Testing
 @MainActor
 @Suite("Session store")
 struct SessionStoreTests {
+    @Test func asyncQuestionStaysWaitingThroughToolsAndStopUntilUserResponds() {
+        var transitions: [SessionStatus] = []
+        let store = SessionStore(onTransition: { transitions.append($0.status) })
+        let question = SessionEvent(sessionID: "question", host: .codexDesktop,
+            activity: .waiting, transcriptPath: "/tmp/question.jsonl",
+            sourceEvent: "PostToolUse", pendingUserInput: true)
+        // Also verify the added wire field decodes without changing old events.
+        let decoded = try? JSONDecoder().decode(SessionEvent.self, from: JSONEncoder().encode(question))
+        #expect(decoded == question)
+        store.process(question)
+        store.process(SessionEvent(sessionID: "alias", host: .codexDesktop,
+            activity: .working, transcriptPath: "/tmp/question.jsonl", sourceEvent: "PreToolUse"))
+        store.process(SessionEvent(sessionID: "alias", host: .codexDesktop,
+            activity: .finished, sourceEvent: "Stop"))
+        #expect(store.sessions.count == 1)
+        #expect(store.sessions.first?.status == .waiting)
+        #expect(transitions == [.waiting])
+        store.process(SessionEvent(sessionID: "alias", host: .codexDesktop,
+            activity: .working, sourceEvent: "UserPromptSubmit"))
+        #expect(store.sessions.first?.status == .working)
+        store.process(SessionEvent(sessionID: "alias", host: .codexDesktop,
+            activity: .finished, sourceEvent: "Stop"))
+        #expect(store.sessions.first?.status == .finished)
+        #expect(transitions == [.waiting, .finished])
+    }
+
+    @Test func asyncQuestionIsClearedByInterruptSessionEndAndForget() {
+        for cleanup in ["Interrupt", "SessionEnd", "forget"] {
+            let store = SessionStore()
+            store.process(SessionEvent(sessionID: "question", host: .codexDesktop,
+                activity: .waiting, sourceEvent: "PostToolUse", pendingUserInput: true))
+            if cleanup == "forget" {
+                store.forgetSession(id: "question")
+            } else {
+                store.process(SessionEvent(sessionID: "question", host: .codexDesktop,
+                    activity: cleanup == "Interrupt" ? .ended : .idle, sourceEvent: cleanup))
+                #expect(store.session(id: "question")?.status != .waiting)
+            }
+            store.process(SessionEvent(sessionID: "question", host: .codexDesktop,
+                activity: .working, sourceEvent: "PreToolUse"))
+            #expect(store.session(id: "question")?.status == .working)
+        }
+    }
+
+    @Test func mergingQuestionAliasPreservesPendingInput() {
+        let store = SessionStore()
+        store.process(SessionEvent(sessionID: "canonical", host: .codexDesktop,
+            activity: .working, transcriptPath: "/tmp/merge-question.jsonl"))
+        store.process(SessionEvent(sessionID: "alias", host: .codexDesktop,
+            activity: .waiting, turnID: "turn", sourceEvent: "PostToolUse",
+            pendingUserInput: true))
+        store.process(SessionEvent(sessionID: "canonical", host: .codexDesktop,
+            activity: .finished, turnID: "turn", transcriptPath: "/tmp/merge-question.jsonl",
+            sourceEvent: "Stop"))
+        #expect(store.sessions.count == 1)
+        #expect(store.session(id: "canonical")?.status == .waiting)
+    }
+
     @Test func conversationIdentitySurvivesLaterEventsAndAliasCoalescing() {
         let store = SessionStore()
         let id = "01a26770-ea15-7931-9b21-360f75ec27ab"

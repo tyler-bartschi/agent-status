@@ -141,6 +141,34 @@ class HookAdapterTests(unittest.TestCase):
         payload = {"last_assistant_message": "Which option should I use?"}
         self.assertEqual(HOOK.activity_for("Stop", payload, "codex"), "finished")
 
+    def test_codex_question_waits_until_blocking_tool_returns(self):
+        for name in ("request_user_input", "functions.request_user_input",
+                     "message_user.request_user_input", "message_user__request_user_input"):
+            with self.subTest(name=name):
+                payload = {"tool_name": name}
+                self.assertEqual(HOOK.activity_for("PreToolUse", payload, "codex"), "waiting")
+                self.assertEqual(HOOK.activity_for("PostToolUse", payload, "codex"), "working")
+
+    def test_async_question_marks_pending_only_after_successful_display(self):
+        for name in ("request_user_input_async", "functions.request_user_input_async",
+                     "message_user.request_user_input_async", "message_user__request_user_input_async"):
+            for response in ({"accepted": True}, '{"accepted":true}'):
+                with self.subTest(name=name, response=response):
+                    payload = {"session_id": "question-session", "tool_name": name,
+                               "hook_event_name": "PostToolUse", "tool_response": response}
+                    sent, _ = self.invoke(payload)
+                    self.assertEqual(sent[0]["activity"], "waiting")
+                    self.assertTrue(sent[0]["pendingUserInput"])
+                    self.assertEqual(sent[0]["sourceEvent"], "PostToolUse")
+
+    def test_async_question_errors_and_unrelated_tools_do_not_latch_waiting(self):
+        for response in (None, "invalid arguments", {"accepted": False}, [], {}):
+            payload = {"tool_name": "request_user_input_async", "tool_response": response}
+            self.assertEqual(HOOK.activity_for("PostToolUse", payload, "codex"), "working")
+        for name in ("Bash", "mcp__other__request_user_input", "request_user_input_extra", None):
+            self.assertEqual(HOOK.activity_for("PreToolUse", {"tool_name": name}, "codex"), "working")
+        self.assertEqual(HOOK.activity_for("PreToolUse", {"tool_name": "request_user_input"}, "claude"), "working")
+
     def test_stop_question_with_following_choices_is_finished(self):
         payload = {
             "last_assistant_message": "Which option should I use?\n1. Fast\n2. Thorough"
